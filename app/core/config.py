@@ -38,6 +38,10 @@ class Settings(BaseSettings):
     MONGODB_MIN_POOL_SIZE: int = os.getenv("MONGODB_MIN_POOL_SIZE", 10)
     MONGODB_SERVER_SELECTION_TIMEOUT_MS: int = os.getenv("MONGODB_SERVER_SELECTION_TIMEOUT_MS", 5000)
 
+    JWT_SECRET_KEY: str = "change-me-in-production-please-use-a-long-random-string"
+    JWT_ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24
+
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod
     def parse_cors_origins(cls, value: Any) -> List[str]:

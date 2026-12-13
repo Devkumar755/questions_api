@@ -1,1 +1,1 @@
-"""Item HTTP endpoints."""
+"""API v1 HTTP endpoints."""

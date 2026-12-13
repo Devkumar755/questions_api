@@ -3,7 +3,7 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.core.database import get_db
@@ -121,15 +121,15 @@ async def update_question(
 
 @router.delete(
     "/{question_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
+    status_code=status.HTTP_200_OK,
     summary="Delete a question",
 )
 async def delete_question(
     question_id: str,
     db: AsyncIOMotorDatabase = Depends(get_db),
-) -> Response:
+) -> None:
     """Delete a question by its MongoDB ObjectId."""
     service = QuestionService(db)
     with _map_domain_errors():
         await service.delete_question(question_id)
-        return Response(status_code=status.HTTP_204_NO_CONTENT)
+        return None

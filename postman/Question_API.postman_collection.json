@@ -1,0 +1,734 @@
+{
+  "info": {
+    "_postman_id": "7876f556-8b51-4263-9272-5ca9fa12b254",
+    "name": "Question API",
+    "description": "Question API (FastAPI + MongoDB).\n\n**Quick start**: select the *Question API - Local* environment, run **Auth / Signup** once, then **Auth / Login**. The token is saved to `access_token` and sent as `Authorization: Bearer <token>` by every other request.\n\nAll responses use the envelope `{status, message|error, data}`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{access_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/health",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "health"
+          ]
+        },
+        "description": "",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "description": "Signup and login. Login stores `access_token` in the environment; every other request uses it automatically.",
+      "item": [
+        {
+          "name": "Signup",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/signup",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "signup"
+              ]
+            },
+            "description": "Create an account. Returns 409 if the email or number is already registered.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"number\": \"{{number}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('created (201) or already exists (409)', () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));",
+                  "if (pm.response.code === 201) { pm.environment.set('user_id', pm.response.json().data.id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Login and save the token to `access_token`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope status is true', () => pm.expect(pm.response.json().status).to.eql(true));",
+                  "const data = pm.response.json().data;",
+                  "pm.environment.set('access_token', data.access_token);",
+                  "pm.environment.set('user_id', data.user.id);",
+                  "console.log('access_token saved to environment');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Current logged-in user."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope status is true', () => pm.expect(pm.response.json().status).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Questions",
+      "description": "Question CRUD (requires login).",
+      "item": [
+        {
+          "name": "Create question",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/questions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "questions"
+              ]
+            },
+            "description": "`answer` must be one of `options`. Saves `question_id`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"What is the capital of France?\",\n  \"options\": [\n    \"Berlin\",\n    \"Madrid\",\n    \"Paris\",\n    \"Rome\"\n  ],\n  \"answer\": \"Paris\",\n  \"category\": \"Geography\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope status is true', () => pm.expect(pm.response.json().status).to.eql(true));",
+                  "pm.environment.set('question_id', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List questions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/questions?skip=0&limit=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "questions"
+              ],
+              "query": [
+                {
+                  "key": "skip",
+                  "value": "0",
+                  "description": "Records to skip"
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "1-100"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope status is true', () => pm.expect(pm.response.json().status).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get question",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/questions/{{question_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "questions",
+                "{{question_id}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope status is true', () => pm.expect(pm.response.json().status).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update question",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/questions/{{question_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "questions",
+                "{{question_id}}"
+              ]
+            },
+            "description": "Send only the fields to change.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category\": \"Capitals\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope status is true', () => pm.expect(pm.response.json().status).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete question",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/questions/{{question_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "questions",
+                "{{question_id}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope status is true', () => pm.expect(pm.response.json().status).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Game",
+      "description": "Quiz game flow (requires login):\n\n1. **Start game** - saves `game_id` and the question list.\n2. **Answer question** - send it repeatedly; each send answers the next question. It picks the first option by default; set `selected_option` in the environment and `auto_pick_option` to `false` to choose yourself.\n3. **Get game** / **Finish game** / **History** / **Stats** / **Leaderboard**.",
+      "item": [
+        {
+          "name": "Categories",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/game/categories",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "game",
+                "categories"
+              ]
+            },
+            "description": "All categories with question counts."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope status is true', () => pm.expect(pm.response.json().status).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start game",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/game/start",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "game",
+                "start"
+              ]
+            },
+            "description": "Starts a game with random questions. `category` is optional (remove it for all categories). Answers are hidden until answered.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category\": \"Geography\",\n  \"count\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope status is true', () => pm.expect(pm.response.json().status).to.eql(true));",
+                  "const game = pm.response.json().data;",
+                  "pm.environment.set('game_id', game.id);",
+                  "pm.environment.set('game_questions', JSON.stringify(game.questions.map(q => ({question_id: q.question_id, question: q.question, options: q.options}))));",
+                  "pm.environment.set('question_index', '0');",
+                  "console.log(`Game ${game.id} started with ${game.total_questions} questions`);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Answer question",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/game/{{game_id}}/answer",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "game",
+                "{{game_id}}",
+                "answer"
+              ]
+            },
+            "description": "Answers the next unanswered question of the current game (see folder description).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question_id\": \"{{current_question_id}}\",\n  \"selected_option\": \"{{selected_option}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const list = JSON.parse(pm.environment.get('game_questions') || '[]');",
+                  "const idx = parseInt(pm.environment.get('question_index') || '0', 10);",
+                  "if (idx >= list.length) { console.warn('All questions answered - start a new game.'); }",
+                  "const q = list[Math.min(idx, Math.max(list.length - 1, 0))];",
+                  "if (q) {",
+                  "  pm.environment.set('current_question_id', q.question_id);",
+                  "  if (pm.environment.get('auto_pick_option') !== 'false') { pm.environment.set('selected_option', q.options[0]); }",
+                  "  console.log(`Q${idx + 1}: ${q.question} | options: ${q.options.join(', ')} | answering: ${pm.environment.get('selected_option')}`);",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope status is true', () => pm.expect(pm.response.json().status).to.eql(true));",
+                  "const r = pm.response.json().data;",
+                  "console.log(`${r.is_correct ? 'Correct' : 'Wrong'} (answer: ${r.correct_answer}). Score ${r.score}/${r.total_questions}, status: ${r.game_status}`);",
+                  "const idx = parseInt(pm.environment.get('question_index') || '0', 10);",
+                  "pm.environment.set('question_index', String(idx + 1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get game",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/game/{{game_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "game",
+                "{{game_id}}"
+              ]
+            },
+            "description": "Full state of a game. Correct answers are shown for answered questions, or all once finished."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope status is true', () => pm.expect(pm.response.json().status).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Finish game",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/game/{{game_id}}/finish",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "game",
+                "{{game_id}}",
+                "finish"
+              ]
+            },
+            "description": "End early; unanswered questions count as wrong."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope status is true', () => pm.expect(pm.response.json().status).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "History",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/game/history?skip=0&limit=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "game",
+                "history"
+              ],
+              "query": [
+                {
+                  "key": "skip",
+                  "value": "0",
+                  "description": ""
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "1-100"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope status is true', () => pm.expect(pm.response.json().status).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "My stats",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/game/stats/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "game",
+                "stats",
+                "me"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope status is true', () => pm.expect(pm.response.json().status).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Leaderboard",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/game/leaderboard?limit=10",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "game",
+                "leaderboard"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "10",
+                  "description": "1-100"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('envelope status is true', () => pm.expect(pm.response.json().status).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

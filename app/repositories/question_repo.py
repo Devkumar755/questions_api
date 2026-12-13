@@ -99,59 +99,26 @@ class QuestionRepository:
         result = await self.collection.delete_one({"_id": ObjectId(question_id)})
         return result.deleted_count > 0
 
-
-    async def get_by_id(self, question_id: str) -> Optional[QuestionDocument]:
-        """Fetch a question by ObjectId string, returning None if invalid or missing."""
-        if not ObjectId.is_valid(question_id):
-            return None
-
-        document = await self.collection.find_one({"_id": ObjectId(question_id)})
-        if document is None:
-            return None
-        return QuestionDocument.from_mongo(document)
-
-    async def list_questions(
+    async def sample_questions(
         self,
         *,
-        skip: int = 0,
-        limit: int = 20,
+        count: int,
+        category: Optional[str] = None,
     ) -> List[QuestionDocument]:
-        """Return a paginated list of questions ordered by creation (_id)."""
-        cursor = (
-            self.collection.find()
-            .sort("_id", ASCENDING)
-            .skip(skip)
-            .limit(limit)
-        )
-        documents = await cursor.to_list(length=limit)
+        """Return up to `count` random questions, optionally filtered by category."""
+        pipeline: List[Dict[str, Any]] = []
+        if category:
+            pipeline.append({"$match": {"category": category}})
+        pipeline.append({"$sample": {"size": count}})
+        documents = await self.collection.aggregate(pipeline).to_list(length=count)
         return [QuestionDocument.from_mongo(doc) for doc in documents]
 
-    async def count_questions(self) -> int:
-        """Return the total number of question documents."""
-        return await self.collection.count_documents({})
-
-    async def update(
-        self,
-        question_id: str,
-        updates: Dict[str, Any],
-    ) -> Optional[QuestionDocument]:
-        """Apply partial field updates to a question and return the updated document."""
-        if not ObjectId.is_valid(question_id):
-            return None
-
-        document = await self.collection.find_one_and_update(
-            {"_id": ObjectId(question_id)},
-            {"$set": updates},
-            return_document=ReturnDocument.AFTER,
-        )
-        if document is None:
-            return None
-        return QuestionDocument.from_mongo(document)
-
-    async def delete(self, question_id: str) -> bool:
-        """Delete a question by ObjectId string, returning whether one was removed."""
-        if not ObjectId.is_valid(question_id):
-            return False
-
-        result = await self.collection.delete_one({"_id": ObjectId(question_id)})
-        return result.deleted_count > 0
+    async def list_categories(self) -> List[Dict[str, Any]]:
+        """Return [{"category": str, "question_count": int}] sorted by name."""
+        pipeline: List[Dict[str, Any]] = [
+            {"$match": {"category": {"$ne": None}}},
+            {"$group": {"_id": "$category", "question_count": {"$sum": 1}}},
+            {"$sort": {"_id": 1}},
+        ]
+        rows = await self.collection.aggregate(pipeline).to_list(length=None)
+        return [{"category": r["_id"], "question_count": r["question_count"]} for r in rows]

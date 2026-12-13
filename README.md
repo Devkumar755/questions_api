@@ -10,19 +10,17 @@ app/
 ├── core/
 │   ├── config.py            # BaseSettings reading .env, mongodb_url property
 │   └── database.py          # AsyncIOMotorClient, get_db(), index & close helpers
-├── models/
-│   └── item.py              # MongoDB collection constant and ItemDocument mapper
-├── schemas/
-│   └── item.py              # Pydantic v2 ItemCreate, ItemUpdate, ItemRead
-├── repositories/
-│   └── item_repo.py         # Async Motor CRUD queries using bson.ObjectId
-├── services/
-│   └── item_service.py      # Business logic and domain validation
+├── models/                  # MongoDB document mappers (user, question, game)
+├── schemas/                 # Pydantic v2 request/response models (auth, question, game)
+├── repositories/            # Async Motor queries (user, question, game)
+├── services/                # Business logic (auth, question, game)
 ├── api/
 │   └── v1/
-│       ├── router.py        # Aggregates v1 endpoints
+│       ├── router.py        # Aggregates v1 endpoints; protects all but signup/login
 │       └── endpoints/
-│           └── items.py     # Thin HTTP routes (/items)
+│           ├── auth.py      # /auth/signup, /auth/login, /auth/me
+│           ├── questions.py # /questions CRUD
+│           └── game.py      # /game start, answer, finish, history, stats, leaderboard
 └── tests/                   # Async API tests
 ```
 
